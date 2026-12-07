@@ -1,15 +1,3 @@
-x-postgres: &postgres
-  image: postgres:16
-  networks:
-    - full-network
-  healthcheck:
-    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-    interval: 10s
-    timeout: 5s
-    retries: 5
-    start_period: 5s
-  restart: always
-
 services:
   postgres-db:
     container_name: postgres-db
@@ -32,9 +20,9 @@ services:
       start_period: 5s
     restart: always
 
-  init-db:
-    container_name: init-db
-    image: pg-init:v1.0.0 
+  init-db-pg:
+    container_name: init-db-pg
+    image: init-db-postgres:v1.0.0 
     volumes:
       - ../../config:/db-init/config
     networks:

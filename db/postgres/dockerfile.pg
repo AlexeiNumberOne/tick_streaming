@@ -26,7 +26,7 @@ WORKDIR /db-init
 COPY db/postgres/migrations/    /db-init/db/postgres/migrations/
 COPY db/postgres/seeds/         /db-init/db/postgres/seeds/
 COPY core/db/postgres/          /db-init/core/db/postgres/
-COPY core/config.py              /db-init/core/config.py
+COPY core/validate_config.py    /db-init/core/validate_config.py
 
 # Дефолтные env (переопределяются при docker run)
 ENV GOOSE_DRIVER=postgres \
