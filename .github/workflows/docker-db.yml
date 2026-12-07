@@ -18,7 +18,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}/db-init
+  IMAGE_NAME: ${{ github.repository }}/init-db-postgres
 
 permissions:
   contents: read
@@ -51,7 +51,7 @@ jobs:
             type=sha,prefix=sha-
             type=semver,pattern={{version}},prefix=db-v
       
-      # 4. Собирка образа и отправка его в GHCR
+      # 4. Сборка образа и отправка его в GHCR
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
@@ -60,3 +60,34 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      # 5. Клонируется репозиторий с манифестами
+      - name: Checkout GitOps repository
+        uses: actions/checkout@v4
+        with:
+          repository: AlexeiNumberOne/tick_streaming_infrastructure
+          ssh-key: ${{ secrets.MANIFEST_DEPLOY_KEY }}
+          path: tick_streaming_infrastructure
+
+      # 6. Обновление тега образа в манифесте и пуш в репозиторий
+      - name: Update image tag in manifest
+        working-directory: tick_streaming_infrastructure
+        run: |
+          # Короткий 7-символьный хэш (такой же, как генерирует docker/metadata-action)
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          NEW_TAG="sha-${SHORT_SHA}"
+
+          # Замена старого тега после двоеточия у образа в файле манифеста
+          sed -i "s|\(ghcr.io/.*/init-db-postgres:\).*|\1${NEW_TAG}|g" manifests/jobs-postgres/init-db-postgres.yaml
+
+          # Автор коммита
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+
+          git add manifests/jobs-postgres/init-db-postgres.yaml
+
+          # Коммит только если файл изменился
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(db-init): update image tag to ${NEW_TAG}"
+            git push
+          fi
