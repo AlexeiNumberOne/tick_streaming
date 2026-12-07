@@ -34,4 +34,5 @@ ENV GOOSE_DRIVER=postgres \
 
 # Дефолтная команда
 ENTRYPOINT ["sh", "-c"]
-CMD ["goose up && python -m db.postgres.seeds.data_loader"]
+CMD ["goose up"]
+#CMD ["goose up && python -m db.postgres.seeds.data_loader"]
