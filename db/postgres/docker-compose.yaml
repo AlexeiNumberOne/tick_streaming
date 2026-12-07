@@ -1,0 +1,56 @@
+x-postgres: &postgres
+  image: postgres:16
+  networks:
+    - full-network
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 5s
+  restart: always
+
+services:
+  postgres-db:
+    container_name: postgres-db
+    image: postgres:16
+    networks:
+      - full-network
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASS}
+      POSTGRES_DB: ${PG_NAME}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    ports:
+      - "5434:${PG_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: always
+
+  init-db:
+    container_name: init-db
+    image: pg-init:v1.0.0 
+    volumes:
+      - ../../config:/db-init/config
+    networks:
+      - full-network
+    environment:
+      PG_HOST: ${PG_HOST}
+      PG_PORT: ${PG_PORT}
+      PG_USER: ${PG_USER}
+      PG_PASS: ${PG_PASS}
+      PG_NAME: ${PG_NAME}
+      GOOSE_DBSTRING: "postgresql://${PG_USER}:${PG_PASS}@${PG_HOST}:${PG_PORT}/${PG_NAME}?sslmode=disable"
+
+volumes:
+  postgres-db-volume:
+
+networks:
+  full-network:
+    name: full-network
+    driver: bridge

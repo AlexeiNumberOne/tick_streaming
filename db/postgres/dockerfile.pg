@@ -1,0 +1,37 @@
+# ============================================================
+# Stage 1: собрать бинарник goose
+# ============================================================
+FROM golang:1.22-alpine AS goose-builder
+
+# git нужен, потому что go install иногда тянет модули через git
+RUN apk add --no-cache git
+
+# Устанавливаем goose. Это statically-linked бинарник (по умолчанию CGO off в alpine)
+RUN go install github.com/pressly/goose/v3/cmd/goose@v3.22.1
+
+# ============================================================
+# Stage 2: runtime
+# ============================================================
+FROM python:3.12-slim
+
+# Копируем только бинарник из первого stage — без всего Go-тулчейна
+COPY --from=goose-builder /go/bin/goose /usr/local/bin/goose
+
+# Зависимости Python
+COPY db/postgres/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Рабочая директория и код
+WORKDIR /db-init
+COPY db/postgres/migrations/    /db-init/db/postgres/migrations/
+COPY db/postgres/seeds/         /db-init/db/postgres/seeds/
+COPY core/db/postgres/          /db-init/core/db/postgres/
+COPY core/config.py              /db-init/core/config.py
+
+# Дефолтные env (переопределяются при docker run)
+ENV GOOSE_DRIVER=postgres \
+    GOOSE_MIGRATION_DIR=/db-init/db/postgres/migrations
+
+# Дефолтная команда
+ENTRYPOINT ["sh", "-c"]
+CMD ["goose up && python -m db.postgres.seeds.data_loader"]
